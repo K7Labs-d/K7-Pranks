@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>عندي لك سؤال</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{
+  min-height:100dvh;background:#080808;color:#fff;
+  font-family:Arial,Tahoma,sans-serif;display:grid;place-items:center;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+main{text-align:center;width:min(92vw,600px);padding:24px}
+h1{font-size:clamp(30px,8vw,52px);margin:0 0 14px}
+p{font-size:clamp(17px,4.5vw,22px);color:#aaa;line-height:1.7}
+button{
+  border:0;border-radius:18px;padding:16px 28px;font-size:18px;font-weight:700;
+  cursor:pointer;touch-action:none;transition:left .14s ease,top .14s ease,transform .14s ease;
+}
+#run{background:#fff;color:#111;margin-top:22px}
+#said{background:#fff;color:#111;margin-top:22px}
+.hidden{display:none}
+.note{font-size:14px;color:#777;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+  <section id="game">
+    <h1>عندي لك شيء </h1>
+    <p id="text">بس لازم تمسكين الزر أول.</p>
+    <button id="run">اضغطي هنا</button>
+  </section>
+
+  <section id="finish" class="hidden">
+    <h1>تبين أوقف؟</h1>
+    <p>قولي مياو بسرعة.</p>
+    <button id="said">قلتها</button>
+  </section>
+
+  <section id="last" class="hidden">
+    <h1>لا لا</h1>
+    <p>أبي أسمعها مو أشوفها مكتوبة.</p>
+    <div class="note">ما فيه تسجيل ولا استخدام للمايك.</div>
+  </section>
+</main>
+
+<script>
+const run = document.getElementById('run');
+const game = document.getElementById('game');
+const finish = document.getElementById('finish');
+const said = document.getElementById('said');
+const last = document.getElementById('last');
+let escapes = 0;
+
+function moveButton(e){
+  if(e) e.preventDefault();
+  if(escapes >= 5) return;
+
+  const pad = 18;
+  const w = run.offsetWidth;
+  const h = run.offsetHeight;
+  const maxX = Math.max(pad, innerWidth - w - pad);
+  const maxY = Math.max(pad, innerHeight - h - pad);
+
+  run.style.position = 'fixed';
+  run.style.left = (pad + Math.random() * (maxX-pad)) + 'px';
+  run.style.top = (pad + Math.random() * (maxY-pad)) + 'px';
+  escapes++;
+
+  if(escapes === 5){
+    setTimeout(()=>{
+      game.classList.add('hidden');
+      finish.classList.remove('hidden');
+    },450);
+  }
+}
+
+run.addEventListener('mouseenter', moveButton);
+run.addEventListener('touchstart', moveButton, {passive:false});
+
+let saidEscapes = 0;
+
+function moveSaid(e){
+  if (saidEscapes < 4) {
+    if(e) e.preventDefault();
+
+    const pad = 18;
+    const w = said.offsetWidth;
+    const h = said.offsetHeight;
+    const maxX = Math.max(pad, innerWidth - w - pad);
+    const maxY = Math.max(pad, innerHeight - h - pad);
+
+    said.style.position = 'fixed';
+    said.style.left = (pad + Math.random() * (maxX-pad)) + 'px';
+    said.style.top = (pad + Math.random() * (maxY-pad)) + 'px';
+    saidEscapes++;
+
+    if (saidEscapes === 4) {
+      said.textContent = 'طيب خلاص';
+    }
+    return;
+  }
+
+  finish.classList.add('hidden');
+  last.classList.remove('hidden');
+}
+
+said.addEventListener('mouseenter', moveSaid);
+said.addEventListener('touchstart', moveSaid, {passive:false});
+said.addEventListener('click', moveSaid);
+</script>
+</body>
+</html>

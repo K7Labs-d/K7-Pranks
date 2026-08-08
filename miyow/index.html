@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+  <title>فحص أمني</title>
+  <style>
+    *{box-sizing:border-box}
+    html,body{margin:0;width:100%;min-height:100%;background:#050505;color:#f5f5f5;font-family:Arial,Tahoma,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%;touch-action:manipulation}
+    body{display:grid;place-items:center;min-height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+    .wrap{width:min(92vw,760px);text-align:center;padding:24px 18px}
+    .badge{display:inline-block;padding:8px 14px;border:1px solid #ff3b3b;border-radius:999px;color:#ff5d5d;font-size:14px;margin-bottom:24px}
+    h1{font-size:clamp(30px,7vw,64px);margin:0 0 14px;color:#ff3b3b}
+    p{font-size:clamp(16px,2.8vw,22px);line-height:1.8;color:#d7d7d7}
+    .bar{height:12px;background:#191919;border-radius:999px;overflow:hidden;margin:28px 0 18px;border:1px solid #2b2b2b}
+    .fill{height:100%;width:0%;background:#ff3b3b;transition:width .35s ease}
+    .status{font-family:Consolas,monospace;color:#ff9a9a;min-height:28px}
+    .count{font-size:clamp(54px,13vw,110px);font-weight:800;color:#fff;margin:10px 0}
+    .hidden{display:none}
+    .reveal h1{color:#5cff84}
+    .reveal p{color:#fff}
+    .small{font-size:13px;color:#777;margin-top:22px}
+    .shake{animation:shake .12s linear 10}
+    @keyframes shake{
+      0%{transform:translate(0,0)}
+      25%{transform:translate(5px,-3px)}
+      50%{transform:translate(-5px,3px)}
+      75%{transform:translate(4px,2px)}
+      100%{transform:translate(0,0)}
+    }
+
+    @media (max-width:600px){
+      .wrap{width:94vw;padding:20px 14px}
+      .badge{font-size:12px;margin-bottom:18px}
+      h1{font-size:clamp(28px,10vw,44px)}
+      p{font-size:16px;line-height:1.7}
+      .bar{margin:22px 0 16px}
+      .status{font-size:14px}
+      .count{font-size:72px}
+      .small{font-size:11px;line-height:1.5}
+    }
+
+  </style>
+</head>
+<body>
+  <main class="wrap" id="app">
+    <section id="scan">
+      <div class="badge">SECURITY CHECK</div>
+      <h1>جاري فحص الجهاز...</h1>
+      <p>تم اكتشاف نشاط غير معتاد. لا تغلق الصفحة حتى يكتمل الفحص.</p>
+      <div class="bar"><div class="fill" id="fill"></div></div>
+      <div class="status" id="status">تهيئة الفحص...</div>
+      <div class="count hidden" id="count">5</div>
+      <div class="small">هذه الصفحة لا تطلب أي صلاحيات ولا تجمع أي بيانات.</div>
+    </section>
+
+    <section id="reveal" class="reveal hidden">
+      <h1>قولي ميو</h1>
+      <p></p>
+    </section>
+  </main>
+
+<script>
+const fill = document.getElementById('fill');
+const status = document.getElementById('status');
+const count = document.getElementById('count');
+const scan = document.getElementById('scan');
+const reveal = document.getElementById('reveal');
+const app = document.getElementById('app');
+
+const steps = [
+  [15,'فحص اتصال الشبكة...'],
+  [34,'تحليل العمليات النشطة...'],
+  [53,'فحص إعدادات النظام...'],
+  [71,'تم العثور على 3 تنبيهات حرجة...'],
+  [88,'تجهيز بروتوكول العزل...'],
+  [100,'اكتمل الفحص.']
+];
+
+let i = 0;
+function runStep(){
+  if(i >= steps.length){ startCountdown(); return; }
+  const [pct, txt] = steps[i++];
+  fill.style.width = pct + '%';
+  status.textContent = txt;
+  if(pct === 71) app.classList.add('shake');
+  setTimeout(runStep, 850);
+}
+
+function startCountdown(){
+  count.classList.remove('hidden');
+  let n = 5;
+  count.textContent = n;
+  status.textContent = 'سيتم عزل النظام خلال...';
+  const timer = setInterval(() => {
+    n--;
+    count.textContent = n;
+    if(n <= 0){
+      clearInterval(timer);
+      scan.classList.add('hidden');
+      reveal.classList.remove('hidden');
+      document.title = '😂 مقلب';
+    }
+  }, 1000);
+}
+
+setTimeout(runStep, 700);
+</script>
+</body>
+</html>

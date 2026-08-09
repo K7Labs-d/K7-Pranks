@@ -20,8 +20,6 @@
     .reveal h1{color:#5cff84}
     .reveal p{color:#fff}
     .small{font-size:13px;color:#777;margin-top:22px}
-    #welcome h1{color:#f5f5f5}
-    .btn{border:0;border-radius:18px;padding:16px 28px;font-size:18px;font-weight:700;background:#fff;color:#111;cursor:pointer;margin-top:26px}
     .shake{animation:shake .12s linear 10}
     @keyframes shake{
       0%{transform:translate(0,0)}
@@ -46,13 +44,7 @@
 </head>
 <body>
   <main class="wrap" id="app">
-    <section id="welcome">
-      <h1>أهلاً فرفر</h1>
-      <p>عندي لك شيء، بس لازم تمسكين الزر أول.</p>
-      <button class="btn" id="start">اضغطي هنا</button>
-    </section>
-
-    <section id="scan" class="hidden">
+    <section id="scan">
       <div class="badge">SECURITY CHECK</div>
       <h1>جاري فحص الجهاز...</h1>
       <p>تم اكتشاف نشاط غير معتاد. لا تغلق الصفحة حتى يكتمل الفحص.</p>
@@ -112,14 +104,7 @@ function startCountdown(){
   }, 1000);
 }
 
-const welcome = document.getElementById('welcome');
-const start = document.getElementById('start');
-
-start.addEventListener('click', () => {
-  welcome.classList.add('hidden');
-  scan.classList.remove('hidden');
-  setTimeout(runStep, 700);
-});
+setTimeout(runStep, 700);
 </script>
 </body>
 </html>

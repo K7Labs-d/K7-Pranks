@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>محور · نموذج ثلاثي الأبعاد</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#0a0a0a;color:#f5f5f5;
+            font-family:Arial,Tahoma,"Segoe UI",sans-serif;overflow:hidden}
+  /* width/height صريحان ضروريّان: الـ canvas عنصر مستبدَل (replaced)،
+     فإن تُرك width:auto أخذ مقاسه الذاتي (مقاس مخزن الرسم = المقاس ×
+     كثافة البكسل) بدل صندوق inset:0 — فيفيض عن الشاشة على أجهزة
+     الشاشات عالية الكثافة تحديدًا. */
+  #stage{position:fixed;inset:0;width:100%;height:100%;display:block;
+         touch-action:none;cursor:grab}
+  #stage:active{cursor:grabbing}
+
+  .vignette{position:fixed;inset:0;pointer-events:none;
+            background:radial-gradient(ellipse at 50% 45%,transparent 35%,rgba(0,0,0,.72) 100%)}
+
+  header{position:fixed;top:0;inset-inline:0;padding:18px 22px;pointer-events:none;z-index:5}
+  header h1{margin:0;font-size:26px;letter-spacing:.5px;color:#C79A4B}
+  header h1 small{display:block;font-size:11px;letter-spacing:3px;color:#6b6b6b;
+                  margin-top:5px;font-weight:400}
+  header .sub{margin:8px 0 0;font-size:13px;color:#8a8a8a}
+
+  #panel{position:fixed;bottom:0;inset-inline-start:0;z-index:6;
+         width:min(92vw,320px);margin:14px;padding:16px 18px;
+         background:rgba(16,16,16,.86);border:1px solid #262626;border-radius:14px;
+         backdrop-filter:blur(10px)}
+  #panel h2{margin:0 0 12px;font-size:12px;letter-spacing:2px;color:#666;font-weight:400}
+  .row{margin-bottom:13px}
+  .row label{display:flex;justify-content:space-between;font-size:13px;color:#bdbdbd;margin-bottom:6px}
+  .row label b{color:#C79A4B;font-weight:600;font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;accent-color:#C79A4B;height:4px}
+  .btns{display:flex;gap:8px;margin-top:14px}
+  .btns button{flex:1;padding:9px 6px;font-size:13px;font-family:inherit;cursor:pointer;
+               background:#1b1b1b;color:#e8e8e8;border:1px solid #2e2e2e;border-radius:9px}
+  .btns button:hover{border-color:#C79A4B;color:#C79A4B}
+  .btns button[aria-pressed="true"]{background:#C79A4B;color:#111;border-color:#C79A4B}
+
+  #hud{position:fixed;bottom:0;inset-inline-end:0;z-index:6;margin:14px;padding:14px 16px;
+       background:rgba(16,16,16,.86);border:1px solid #262626;border-radius:14px;
+       backdrop-filter:blur(10px);font-size:12px;color:#8a8a8a;min-width:190px}
+  #hud div{display:flex;justify-content:space-between;gap:14px;padding:3px 0}
+  #hud b{color:#e8e8e8;font-weight:600;font-variant-numeric:tabular-nums}
+  #hud .sep{border-top:1px solid #242424;margin:8px 0;padding:0;display:block}
+  #hud .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:7px;
+            vertical-align:1px}
+
+  #err{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:30px;
+       z-index:20;background:#0a0a0a;color:#999;font-size:15px;line-height:1.9}
+  #err b{color:#C79A4B;display:block;font-size:19px;margin-bottom:10px}
+
+  @media (max-width:760px){
+    header h1{font-size:20px}
+    header .sub{display:none}
+    #panel{inset-inline:0;width:auto;margin:10px;padding:13px 15px;bottom:0}
+    #hud{top:auto;bottom:auto;inset-inline-end:10px;top:64px;font-size:11px;min-width:0}
+    #hud .hide-sm{display:none}
+  }
+</style>
+</head>
+<body>
+
+<canvas id="stage"></canvas>
+<div class="vignette"></div>
+
+<header>
+  <h1>محور<small>MAHWAR · ROTATION AXIS · REV A</small></h1>
+  <p class="sub">مبني بمنهجية KHALID PRO X1 — مقطع ثنائي الأبعاد مدفوع للعمق، بوقب محسوبة برمجيًا، نقوش بلا ملفات صور.</p>
+</header>
+
+<aside id="panel">
+  <h2>لوحة التحكّم</h2>
+
+  <div class="row">
+    <label>تفكيك المجموعة <b><span id="vExplode">0.0</span> سم</b></label>
+    <input id="explode" type="range" min="0" max="1" step="0.001" value="0">
+  </div>
+
+  <div class="row">
+    <label>عدد الأسنان <b id="vTeeth">28</b></label>
+    <input id="teeth" type="range" min="16" max="44" step="1" value="28">
+  </div>
+
+  <div class="row">
+    <label>تباعد شبكة البوقب <b><span id="vSpacing">1.35</span> سم</b></label>
+    <input id="spacing" type="range" min="1.10" max="2.40" step="0.05" value="1.35">
+  </div>
+
+  <div class="btns">
+    <button id="spin" aria-pressed="true">دوران تلقائي</button>
+    <button id="reset">إعادة ضبط</button>
+  </div>
+</aside>
+
+<div id="hud">
+  <div><span>الوحدة</span><b>1 وحدة = 1 سم</b></div>
+  <div><span>البوقب المحسوبة</span><b id="hHoles">—</b></div>
+  <div class="hide-sm"><span>المثلثات</span><b id="hTris">—</b></div>
+  <span class="sep"></span>
+  <div class="hide-sm"><span><i class="dot" style="background:#C79A4B"></i>شفة مسنّنة</span><b>×2</b></div>
+  <div class="hide-sm"><span><i class="dot" style="background:#3a3f45"></i>حلقة محمل</span><b>×2</b></div>
+  <div class="hide-sm"><span><i class="dot" style="background:#c9cfd6"></i>عمود المحور</span><b>×1</b></div>
+</div>
+
+<div id="err">
+  <div><b>تعذّر تشغيل العرض ثلاثي الأبعاد</b>
+  يحتاج المتصفّح إلى دعم WebGL واتصال بالإنترنت لتحميل مكتبة Three.js.</div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+} }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* ═══════════════════════════════════════════════════════════════════════
+   محور · MAHWAR — محور دوران ميكانيكي
+   منهجية KHALID PRO X1 للنمذجة ثلاثية الأبعاد
+   الأدوات التسع مطبَّقة بالترتيب. كل قسم أدناه معنون برقم الأداة.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+
+/* ── الأداة 3 · وحدات حقيقية (قرار معماري) ─────────────────────────────
+   1 وحدة = 1 سم. كل رقم في هذا الملف مقاس فعلي بالسنتيمتر،
+   لا رقم عشوائي. المسافات والبوقب وأقطار المحامل كلها منه.            */
+const SPEC = {
+  shaft : { r:1.60, keyW:0.90, keyD:0.45 },             // العمود + مجرى الخابور
+  race  : { rOuter:3.40 },                              // حلقة المحمل
+  flange: { rOuter:6.00, rRoot:5.10, teeth:28 },        // الشفة المسنّنة
+  bore  : { r:1.90 },                                   // التجويف المركزي — انظر ملاحظة الخلوص أدناه
+  holes : { r:0.40, margin:0.34, spacing:1.35, boreClear:0.55 },
+  bevel : { thickness:0.14, size:0.12, segments:2 },    // الأداة 2 · حواف مدوّرة
+  /* دقّة تقسيم المنحنيات لكل نوع قطعة.
+     الشفة محيطها مقسوم أصلًا على عشرات المنحنيات القصيرة (أربعة لكل
+     سنّ) فتكفيها قيمة صغيرة؛ أمّا العمود والحلقة فمحيط كلٍّ منهما
+     منحنى واحد — قيمة صغيرة تجعله مضلّعًا ظاهر الأوجه لا أسطوانة.   */
+  curveSegments: { flange:18, race:56, shaft:56 },
+  creaseAngle: 50 * Math.PI/180,                        // حدّ تنعيم الأعراف
+};
+
+/* ملاحظة تركيب مهمّة — أثر الـ bevel على المقاسات الفعلية:
+   ExtrudeGeometry مع bevel لا يلتزم بالمقطع حرفيًا:
+     • الحدّ الخارجي يكبر بمقدار bevelSize      (6.00 ← 6.12)
+     • التجاويف تصغر بمقدار bevelSize           (1.90 ← 1.78)
+     • العمق يزيد bevelThickness من كل طرف      (2.00 ← 2.28)
+   لذلك خلوص التركيب يُحسب على المقاسات بعد الـ bevel، لا قبله:
+     عمود 1.60+0.12 = 1.72  ضدّ  تجويف 1.90−0.12 = 1.78  ⇒ خلوص 0.06 سم.
+   وهذا سبب اختيار 1.90 لا 1.66، وسبب الفواصل في مواضع الطبقات أدناه.     */
+
+/* ── الأداة 5 · الطبقات: نفس الشكل، خمس نُسخ ───────────────────────────
+   شفة / حلقة / عمود / حلقة / شفة — مبنية من نفس الدوال،
+   ما يتغيّر هو السماكة والموضع على محور العمق فقط.
+   وضع «التفكيك» ليس إلا تحريك المواضع لتتباعد.
+   المواضع مضبوطة على المدى الفعلي بعد الـ bevel [z−0.14 , z+depth+0.14]
+   بحيث يبقى فاصل 0.12 سم بين كل قطعتين متجاورتين — لا تداخل.          */
+const LAYERS = [
+  //  id           kind       z       depth   dir   مدى فعلي على محور العمق
+  { id:'FLANGE-A', kind:'flange', z: -9.00, depth: 1.4, dir:-2.0, mat:'gold'  }, // −9.14 .. −7.46
+  { id:'RACE-A'  , kind:'race'  , z: -7.20, depth: 2.0, dir:-1.0, mat:'dark'  }, // −7.34 .. −5.06
+  { id:'CORE'    , kind:'shaft' , z:-10.00, depth:20.0, dir: 0.0, mat:'steel' }, // −10.14 .. +10.14
+  { id:'RACE-B'  , kind:'race'  , z:  5.20, depth: 2.0, dir: 1.0, mat:'dark'  }, // +5.06 .. +7.34
+  { id:'FLANGE-B', kind:'flange', z:  7.60, depth: 1.4, dir: 2.0, mat:'gold'  }, // +7.46 .. +9.14
+];
+
+const GOLD = 0xC79A4B;   // لون الهوية — نفس ذهبي المنهجية
+
+
+/* ═══ الأداة 1 · رسم الحدّ الخارجي بمنحنيات بيزييه ═══════════════════
+   مقطع السنّ ليس خطوطًا مستقيمة: جانبا السنّ منحنيان بيزييه مكعّبان
+   يحاكيان الشكل الإنفولوتي. نقطتا «الجذب» تتحكّمان في مقدار الانحناء.  */
+const P = (r,a) => new THREE.Vector2(Math.cos(a)*r, Math.sin(a)*r);
+
+function gearProfile(rOuter, rRoot, teeth){
+  const sh = new THREE.Shape();
+  const step = Math.PI*2 / teeth;
+  const dr = rOuter - rRoot;
+
+  const start = P(rRoot, 0);
+  sh.moveTo(start.x, start.y);
+
+  /* تقسيم خطوة السنّ الواحدة (نِسَب من الخطوة):
+       0.00→0.22  قاع السنّ      0.22→0.40  الجانب الصاعد
+       0.40→0.60  قمّة السنّ      0.60→0.78  الجانب الهابط
+     القمّة (20٪) أضيق من القاعدة (56٪) — وهذا ما يعطي السنّ شكله
+     المستدقّ. لو تساوَيا لخرج السنّ مستطيلًا لا سنًّا.                */
+  for (let i=0; i<teeth; i++){
+    const a      = i*step;
+    const rootB  = a + step*0.22;   // نهاية قاع السنّ / بداية الجانب الصاعد
+    const tipA   = a + step*0.40;   // بداية قمّة السنّ
+    const tipB   = a + step*0.60;   // نهاية القمّة
+    const rootC  = a + step*0.78;   // نهاية الجانب الهابط
+    const next   = a + step;
+    const da     = tipA - rootB;
+
+    // قاع السنّ
+    sh.absarc(0,0, rRoot, a, rootB, false);
+
+    /* الجانب الصاعد — بيزييه مكعّب.
+       نقطة الجذب الأولى ترتفع نصف المسافة شعاعيًّا وتكاد لا تتحرّك
+       زاويًّا ⇒ تقعّر عند الجذر (وصلة السنّ). والثانية قرب القمّة
+       تسحب المنحنى للأمام ⇒ تحدّب عند الرأس. هذا هو «الفنّ» في العملية. */
+    let p3 = P(rOuter, tipA);
+    let c1 = P(rRoot  + dr*0.38, rootB + da*0.20);
+    let c2 = P(rOuter - dr*0.16, tipA  - da*0.32);
+    sh.bezierCurveTo(c1.x,c1.y, c2.x,c2.y, p3.x,p3.y);
+
+    // قمّة السنّ
+    sh.absarc(0,0, rOuter, tipA, tipB, false);
+
+    // الجانب الهابط — نفس المنحنى معكوسًا
+    p3 = P(rRoot, rootC);
+    c1 = P(rOuter - dr*0.16, tipB  + da*0.32);
+    c2 = P(rRoot  + dr*0.38, rootC - da*0.20);
+    sh.bezierCurveTo(c1.x,c1.y, c2.x,c2.y, p3.x,p3.y);
+
+    // عودة إلى قاع السنّ التالي
+    sh.absarc(0,0, rRoot, rootC, next, false);
+  }
+  return sh;
+}
+
+/** مقطع دائري بسيط (حلقة المحمل). */
+function discProfile(r){
+  const sh = new THREE.Shape();
+  sh.absarc(0,0, r, 0, Math.PI*2, false);
+  return sh;
+}
+
+/** مقطع العمود: دائرة مع مجرى خابور مقطوع عند 0° — الميزة التي تجعله «محورًا». */
+function shaftProfile(r, keyW, keyD){
+  const half = keyW/2;
+  const a0   = Math.asin(half/r);
+  const xEdge = Math.sqrt(r*r - half*half);
+
+  const sh = new THREE.Shape();
+  sh.moveTo(xEdge, half);
+  sh.absarc(0,0, r, a0, Math.PI*2 - a0, false);  // ينتهي عند (xEdge, -half)
+  sh.lineTo(r - keyD, -half);                    // نزول داخل المجرى
+  sh.lineTo(r - keyD,  half);                    // قاع المجرى
+  sh.lineTo(xEdge, half);                        // إغلاق
+  return sh;
+}
+
+
+/* ═══ الأداة 4 · البوقب بخوارزمية، لا يدويًا ══════════════════════════
+   لم أضع بقبًا واحدًا بيدي. أمشي على شبكة منتظمة، وأسأل كل نقطة:
+   «هل أنتِ داخل حدود السطح مع مسافة أمان من الحافة؟» — إن نعم، أحفر.
+   النتيجة: البوقب تتبع أي شكل يُعطى، وتتغيّر تلقائيًا مع عدد الأسنان.  */
+function pointInPolygon(pt, poly){
+  let inside = false;
+  for (let i=0, j=poly.length-1; i<poly.length; j=i++){
+    const a = poly[i], b = poly[j];
+    if ((a.y > pt.y) !== (b.y > pt.y) &&
+        pt.x < (b.x-a.x)*(pt.y-a.y)/(b.y-a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+function distToPolygon(pt, poly){
+  let best = Infinity;
+  for (let i=0, j=poly.length-1; i<poly.length; j=i++){
+    const a = poly[i], b = poly[j];
+    const dx = b.x-a.x, dy = b.y-a.y;
+    const len2 = dx*dx + dy*dy || 1e-9;
+    let t = ((pt.x-a.x)*dx + (pt.y-a.y)*dy) / len2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const cx = a.x + t*dx - pt.x, cy = a.y + t*dy - pt.y;
+    const d = Math.hypot(cx, cy);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/**
+ * يحفر البوقب في مقطعٍ ما ويعيد عددها.
+ * @returns {number} عدد البوقب التي اجتازت الاختبار.
+ */
+function drillHoles(shape, { holeR, margin, spacing, boreR, boreClear }){
+  const poly = shape.getPoints(6);
+  const box  = new THREE.Box2().setFromPoints(poly);
+
+  // التجويف المركزي أولًا
+  const bore = new THREE.Path();
+  bore.absarc(0, 0, boreR, 0, Math.PI*2, true);
+  shape.holes.push(bore);
+
+  const minExclusion = boreR + holeR + boreClear;
+  const nx = Math.ceil((box.max.x - box.min.x) / spacing);
+  const ny = Math.ceil((box.max.y - box.min.y) / spacing);
+  const p  = new THREE.Vector2();
+  let count = 0;
+
+  // شبكة متماثلة حول المركز (بإزاحة نصف خطوة، فلا يقع بقب على المحور نفسه)
+  for (let i=-nx; i<=nx; i++){
+    for (let j=-ny; j<=ny; j++){
+      p.set((i + 0.5)*spacing, (j + 0.5)*spacing);
+      if (p.length() < minExclusion)               continue;  // بعيدًا عن التجويف
+      if (!pointInPolygon(p, poly))                continue;  // داخل الحدود؟
+      if (distToPolygon(p, poly) < holeR + margin) continue;  // مسافة أمان من الحافة
+
+      const h = new THREE.Path();
+      h.absarc(p.x, p.y, holeR, 0, Math.PI*2, true);
+      shape.holes.push(h);
+      count++;
+    }
+  }
+  return count;
+}
+
+
+/* ═══ الأداة 6 · النقوش بلا ملفات صور (procedural) ════════════════════
+   نسيج المعدن المخروط والحزّ المعيّن كلاهما مرسوم برمجيًا على canvas
+   ثم يُحوَّل إلى خامة. صفر ملفات صور، صفر تحميل من الإنترنت.          */
+function canvasTexture(size, draw, repeat){
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  draw(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat, repeat);
+  t.anisotropy = 8;
+  return t;
+}
+
+/** خطوط تشغيل طولية — «معدن مصقول بالمخرطة». يُستخدم كخريطة خشونة. */
+const brushedMap = () => canvasTexture(512, (x,s)=>{
+  x.fillStyle = '#8a8a8a'; x.fillRect(0,0,s,s);
+  for (let i=0; i<5200; i++){
+    const y = Math.random()*s;
+    const v = 138 + (Math.random()*70 - 35);
+    x.strokeStyle = `rgba(${v|0},${v|0},${v|0},${0.10 + Math.random()*0.22})`;
+    x.lineWidth = Math.random() < 0.85 ? 1 : 2;
+    x.beginPath(); x.moveTo(0, y); x.lineTo(s, y); x.stroke();   // خط كامل العرض ⇒ قابل للتكرار
+  }
+}, 0.5);
+
+/** حزّ معيّن متقاطع — قبضة المحمل. يُستخدم كخريطة نتوء. */
+const knurlMap = () => canvasTexture(256, (x,s)=>{
+  x.fillStyle = '#808080'; x.fillRect(0,0,s,s);
+  const step = s/16;                                   // يقسم المقاس ⇒ قابل للتكرار
+  x.lineWidth = 3;
+  for (const sign of [1,-1]){
+    x.strokeStyle = sign > 0 ? 'rgba(255,255,255,.42)' : 'rgba(0,0,0,.42)';
+    for (let k=-s; k<s*2; k+=step){
+      x.beginPath(); x.moveTo(k, 0); x.lineTo(k + sign*s, s); x.stroke();
+    }
+  }
+}, 1.6);
+
+/* ═══ الأداة 7 · PBR + خريطة بيئة ═════════════════════════════════════
+   سرّ أن يبدو المعدن معدنًا: الإضاءة وحدها تعطي بلاستيكًا مسطّحًا.
+   نبني «بيئة استوديو» وهمية — صورة تدرّج فيها إضاءات ناعمة تعكسها
+   الخامة نفسها — فتبدو واقعية. مبنية على canvas أيضًا: بلا ملفات.     */
+function studioEnvironment(){
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 512;
+  const x = c.getContext('2d');
+
+  const g = x.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0.00, '#1d232b');   // سقف الاستوديو
+  g.addColorStop(0.46, '#5d6672');
+  g.addColorStop(0.54, '#2b3038');   // خط الأفق
+  g.addColorStop(1.00, '#07090b');   // الأرضية
+  x.fillStyle = g; x.fillRect(0, 0, 1024, 512);
+
+  // صناديق إضاءة ناعمة (softboxes) — هي ما سيظهر انعكاسه على المعدن
+  const box = (cx, cy, r, a) => {
+    const rg = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+    rg.addColorStop(0, `rgba(255,255,255,${a})`);
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = rg;
+    x.fillRect(cx-r, cy-r, r*2, r*2);
+  };
+  box(250, 140, 210, 0.95);          // المفتاح
+  box(760, 190, 170, 0.55);          // الملء
+  box(520,  60, 260, 0.30);          // سقف
+  // انعكاس ذهبي خافت يشدّ الهوية
+  const rim = x.createRadialGradient(940, 250, 0, 940, 250, 200);
+  rim.addColorStop(0, 'rgba(199,154,75,.55)');
+  rim.addColorStop(1, 'rgba(199,154,75,0)');
+  x.fillStyle = rim; x.fillRect(740, 50, 400, 400);
+
+  const t = new THREE.CanvasTexture(c);
+  t.mapping    = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+
+/* ═══ الهيكل الثابت · Scene / Camera / Renderer / Loop ════════════════
+   «الهيكل العظمي»: أي مشهد ثلاثي الأبعاد مهما بلغ تعقيده يتكوّن من
+   نفس القطع الأربع. ما يتغيّر هو المحتوى داخل الـ Scene، لا الهيكل.   */
+const canvas   = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace   = THREE.SRGBColorSpace;
+renderer.toneMapping        = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure= 1.12;
+renderer.shadowMap.enabled  = true;
+renderer.shadowMap.type     = THREE.PCFSoftShadowMap;
+
+const scene  = new THREE.Scene();
+scene.background  = new THREE.Color(0x0a0a0a);
+scene.environment = studioEnvironment();
+
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 400);
+
+/* ═══ الأداة 8 · الإضاءة بثلاث زوايا (key / fill / rim) ═══════════════ */
+scene.add(new THREE.AmbientLight(0xffffff, 0.30));
+
+const key = new THREE.DirectionalLight(0xffffff, 2.4);
+key.position.set(9, 13, 10);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.left = -22; key.shadow.camera.right =  22;
+key.shadow.camera.top  =  22; key.shadow.camera.bottom = -22;
+key.shadow.camera.near = 1;   key.shadow.camera.far    = 60;
+key.shadow.bias = -0.0009;
+scene.add(key);
+
+const fill = new THREE.DirectionalLight(0xbcd0e6, 0.75);
+fill.position.set(-11, -3, 7);
+scene.add(fill);
+
+const rim = new THREE.DirectionalLight(GOLD, 2.6);   // ذهبي ليتماشى مع الهوية
+rim.position.set(-6, 5, -12);
+scene.add(rim);
+
+// أرضية تلتقط الظلّ فقط
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(120, 120),
+  new THREE.ShadowMaterial({ opacity: 0.38 })
+);
+ground.rotation.x = -Math.PI/2;
+ground.position.y = -8.5;
+ground.receiveShadow = true;
+scene.add(ground);
+
+
+/* ═══ الخامات ═════════════════════════════════════════════════════════
+   MeshPhysicalMaterial تعمل بمنطق PBR — تحاكي الضوء كالواقع:
+   خشونة، معدنية، طبقة لك.                                            */
+const rough = brushedMap();
+const knurl = knurlMap();
+
+const MATERIALS = {
+  gold : new THREE.MeshPhysicalMaterial({
+           color: GOLD, metalness: 1.0, roughness: 0.34,
+           roughnessMap: rough, envMapIntensity: 1.5,
+           clearcoat: 0.35, clearcoatRoughness: 0.30 }),
+  dark : new THREE.MeshPhysicalMaterial({
+           color: 0x3a3f45, metalness: 0.92, roughness: 0.52,
+           bumpMap: knurl, bumpScale: 0.05, envMapIntensity: 1.0 }),
+  steel: new THREE.MeshPhysicalMaterial({
+           color: 0xc9cfd6, metalness: 1.0, roughness: 0.20,
+           roughnessMap: rough, envMapIntensity: 1.7,
+           clearcoat: 0.5, clearcoatRoughness: 0.12 }),
+};
+
+
+/* ═══ بناء المجموعة ═══════════════════════════════════════════════════
+   الأداة 2 · الدفع للعمق مع حواف مدوّرة — ExtrudeGeometry + bevel.
+   الـ bevel يعطي الحواف استدارة بسيطة بدل الزوايا الحادّة، وهو ما
+   يجعل الشيء يبدو مصنَّعًا بإتقان لا مقصوصًا بسكّين.                  */
+const assembly = new THREE.Group();
+scene.add(assembly);
+
+let holeCount = 0, triCount = 0;
+
+function buildProfile(kind, teeth, spacing){
+  switch (kind){
+    case 'flange': {
+      const sh = gearProfile(SPEC.flange.rOuter, SPEC.flange.rRoot, teeth);
+      holeCount += drillHoles(sh, {
+        holeR: SPEC.holes.r, margin: SPEC.holes.margin, spacing,
+        boreR: SPEC.bore.r,  boreClear: SPEC.holes.boreClear,
+      });
+      return sh;
+    }
+    case 'race': {
+      const sh = discProfile(SPEC.race.rOuter);
+      const bore = new THREE.Path();
+      bore.absarc(0, 0, SPEC.bore.r, 0, Math.PI*2, true);
+      sh.holes.push(bore);
+      return sh;
+    }
+    default:
+      return shaftProfile(SPEC.shaft.r, SPEC.shaft.keyW, SPEC.shaft.keyD);
+  }
+}
+
+function build(teeth, spacing){
+  // تنظيف البناء السابق قبل إعادة التركيب
+  for (const m of [...assembly.children]){
+    assembly.remove(m);
+    m.geometry.dispose();
+  }
+  holeCount = 0; triCount = 0;
+
+  for (const layer of LAYERS){
+    const shape = buildProfile(layer.kind, teeth, spacing);
+    const raw = new THREE.ExtrudeGeometry(shape, {
+      depth: layer.depth,
+      bevelEnabled: true,
+      bevelThickness: SPEC.bevel.thickness,
+      bevelSize: SPEC.bevel.size,
+      bevelSegments: SPEC.bevel.segments,
+      curveSegments: SPEC.curveSegments[layer.kind],
+    });
+
+    /* تنعيم الأعراف: يدمج الرؤوس ويُنعّم الأسطح التي بينها زاوية أقلّ
+       من الحدّ (فتصير الأسطوانة ملساء والـ bevel مستديرًا)، ويُبقي
+       الأعراف الحادّة كما هي (فيبقى حدّ الوجه قاطعًا).                */
+    const geo = toCreasedNormals(raw, SPEC.creaseAngle);
+    raw.dispose();
+
+    const mesh = new THREE.Mesh(geo, MATERIALS[layer.mat]);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.position.z = layer.z;
+    mesh.userData = layer;
+    assembly.add(mesh);
+
+    triCount += geo.index ? geo.index.count/3 : geo.attributes.position.count/3;
+  }
+
+  document.getElementById('hHoles').textContent = holeCount.toLocaleString('ar-EG');
+  document.getElementById('hTris').textContent  = Math.round(triCount).toLocaleString('ar-EG');
+}
+
+
+/* ═══ الأداة 9 · كاميرا كروية + lerp ══════════════════════════════════
+   لا نحرّك الكاميرا بـ x/y/z بل بإحداثيات كروية: نصف قطر + زاويتان
+   (لفّ حول + ميل لأعلى/أسفل). السحب يغيّر الزاويتين والكاميرا تبقى
+   تنظر للمركز. و lerp انتقال ناعم: كل إطار نتحرّك 10٪ باتجاه الهدف.   */
+const target  = { radius: 46, theta: 0.95, phi: 1.12 };
+const current = { ...target };
+const PHI_MIN = 0.22, PHI_MAX = Math.PI - 0.22;
+const spherical = new THREE.Spherical();
+const focus = new THREE.Vector3();
+
+/* المسافة لا تُثبَّت برقم: تُحسب لتُحيط بالمجسّم مهما كانت الشاشة.
+   في الوضع الرأسي يكون المجال الأفقي أضيق كثيرًا من الرأسي، فالاحتواء
+   يُقاس على الأصغر منهما وإلا خرج المجسّم من الإطار.                  */
+const ZOOM_MIN = 0.55, ZOOM_MAX = 2.4;
+let zoom = 1;
+
+function boundingRadius(explode){
+  const r = SPEC.flange.rOuter + SPEC.bevel.size;                    // أقصى امتداد جانبي
+  const shaft  = LAYERS.find(l => l.kind === 'shaft');
+  const flange = LAYERS.find(l => l.kind === 'flange' && l.dir > 0);
+  const halfLen = Math.max(
+    shaft.z + shaft.depth + SPEC.bevel.thickness,
+    flange.z + flange.depth + SPEC.bevel.thickness + flange.dir*explode);
+  return Math.hypot(r, halfLen);
+}
+
+function fitDistance(boundR){
+  const vFov = camera.fov * Math.PI/180;
+  const hFov = 2 * Math.atan(Math.tan(vFov/2) * camera.aspect);
+  return boundR / Math.sin(Math.min(vFov, hFov)/2) * 1.12;   // 12٪ هامش
+}
+
+let autoSpin = true;
+let dragging = false, lastX = 0, lastY = 0;
+
+canvas.addEventListener('pointerdown', e => {
+  dragging = true; lastX = e.clientX; lastY = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  target.theta -= (e.clientX - lastX) * 0.006;
+  target.phi    = THREE.MathUtils.clamp(target.phi - (e.clientY - lastY) * 0.006, PHI_MIN, PHI_MAX);
+  lastX = e.clientX; lastY = e.clientY;
+});
+const endDrag = () => { dragging = false; };
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoom = THREE.MathUtils.clamp(zoom + e.deltaY * 0.0012, ZOOM_MIN, ZOOM_MAX);
+}, { passive:false });
+
+
+/* ═══ لوحة التحكّم ════════════════════════════════════════════════════ */
+const el = id => document.getElementById(id);
+const ui = {
+  explode: el('explode'), teeth: el('teeth'), spacing: el('spacing'),
+  vExplode: el('vExplode'), vTeeth: el('vTeeth'), vSpacing: el('vSpacing'),
+};
+const EXPLODE_MAX = 4.5;      // سم
+let explodeTarget = 0, explodeNow = 0;
+
+ui.explode.addEventListener('input', () => {
+  explodeTarget = parseFloat(ui.explode.value) * EXPLODE_MAX;
+  ui.vExplode.textContent = explodeTarget.toFixed(1);
+});
+
+function rebuild(){
+  const teeth   = parseInt(ui.teeth.value, 10);
+  const spacing = parseFloat(ui.spacing.value);
+  ui.vTeeth.textContent   = teeth;
+  ui.vSpacing.textContent = spacing.toFixed(2);
+  build(teeth, spacing);
+}
+ui.teeth.addEventListener('input', rebuild);
+ui.spacing.addEventListener('input', rebuild);
+
+const spinBtn = el('spin');
+spinBtn.addEventListener('click', () => {
+  autoSpin = !autoSpin;
+  spinBtn.setAttribute('aria-pressed', String(autoSpin));
+});
+
+el('reset').addEventListener('click', () => {
+  ui.explode.value = 0; ui.teeth.value = SPEC.flange.teeth; ui.spacing.value = SPEC.holes.spacing;
+  explodeTarget = 0; ui.vExplode.textContent = '0.0';
+  zoom = 1; target.theta = 0.95; target.phi = 1.12;
+  rebuild();
+});
+
+
+/* ═══ القياس ══════════════════════════════════════════════════════════ */
+let FOCUS_LIFT = 0;
+
+function resize(){
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = w < 760 ? 44 : 35;      // مجال أوسع على الشاشات الضيّقة
+  camera.updateProjectionMatrix();
+  FOCUS_LIFT = w < 760 ? 0.26 : 0;     // رفع المجسّم فوق لوحة التحكّم
+}
+addEventListener('resize', resize);
+
+
+/* ═══ الحلقة · تعيد الرسم كل إطار ═════════════════════════════════════ */
+const clock = new THREE.Clock();
+
+function loop(){
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if (autoSpin && !dragging) target.theta += dt * 0.22;
+
+  // انتقال ناعم: 10٪ باتجاه الهدف كل إطار (مضبوط على زمن الإطار)
+  const k = 1 - Math.pow(1 - 0.10, dt * 60);
+
+  explodeNow += (explodeTarget - explodeNow) * k;
+  for (const mesh of assembly.children){
+    mesh.position.z = mesh.userData.z + mesh.userData.dir * explodeNow;
+  }
+
+  // المجسّم يكبر امتداده أثناء التفكيك، فالمسافة تتبعه — و lerp يجعلها سلسة
+  const boundR = boundingRadius(explodeNow);
+  target.radius = fitDistance(boundR) * zoom;
+
+  current.radius += (target.radius - current.radius) * k;
+  current.theta  += (target.theta  - current.theta ) * k;
+  current.phi    += (target.phi    - current.phi   ) * k;
+
+  spherical.set(current.radius, current.phi, current.theta);
+  camera.position.setFromSpherical(spherical);
+
+  // في الوضع الرأسي ترفع لوحةُ التحكّم أسفلَ الشاشة، فنرفع المجسّم قليلًا
+  focus.set(0, -boundR * FOCUS_LIFT, 0);
+  camera.position.add(focus);
+  camera.lookAt(focus);
+
+  renderer.render(scene, camera);
+}
+
+/* ═══ الإقلاع ═════════════════════════════════════════════════════════ */
+try {
+  resize();
+  rebuild();
+  // نبدأ من المسافة الصحيحة مباشرةً بدل أن يزحف الـ lerp إليها عند الإقلاع
+  target.radius = current.radius = fitDistance(boundingRadius(0));
+  loop();
+  window.__mahwarUp = true;
+} catch (e){
+  console.error(e);
+  document.getElementById('err').style.display = 'grid';
+}
+</script>
+
+<script>
+// إن فشل تحميل الوحدة أصلًا (لا إنترنت، أو لا دعم importmap) نُظهر رسالة بديلة
+setTimeout(() => {
+  if (!window.__mahwarUp) document.getElementById('err').style.display = 'grid';
+}, 6000);
+</script>
+
+</body>
+</html>

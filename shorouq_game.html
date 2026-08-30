@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>لعبة اللكاعة</title>
+  <style>
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;
+      background:#f6f6f6;
+      color:#111;
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+      -webkit-tap-highlight-color:transparent;
+    }
+    .wrap{width:100%;max-width:440px}
+    .card{
+      background:#fff;
+      border:1px solid #ddd;
+      border-radius:20px;
+      padding:24px;
+      text-align:center;
+    }
+    .muted{color:#666;font-size:14px}
+    h1{font-size:26px;line-height:1.5;margin:8px 0}
+    .arena,.choice{
+      position:relative;
+      height:300px;
+      margin-top:24px;
+      border:1px solid #ddd;
+      border-radius:16px;
+      background:#fafafa;
+      overflow:hidden;
+      touch-action:manipulation;
+    }
+    .choice{height:220px}
+    button{
+      min-width:110px;
+      min-height:52px;
+      border-radius:14px;
+      border:1px solid #ccc;
+      background:#111;
+      color:#fff;
+      font-size:18px;
+      font-weight:700;
+      padding:12px 18px;
+      cursor:pointer;
+      touch-action:manipulation;
+    }
+    #runner{
+      position:absolute;
+      left:50%;
+      top:50%;
+      transform:translate(-50%,-50%);
+    }
+    #yesBtn,#noBtn{
+      position:absolute;
+      top:42%;
+      transition:left .18s ease,right .18s ease,transform .12s ease;
+    }
+    #yesBtn{right:16%}
+    #noBtn{left:16%;background:#fff;color:#111}
+    .hidden{display:none}
+    .msg{min-height:28px;margin-top:14px;color:#666;font-size:14px}
+    .again{margin-top:24px}
+    @media (max-width:360px){
+      .card{padding:18px}
+      h1{font-size:23px}
+      #yesBtn{right:10%}
+      #noBtn{left:10%}
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section id="stage1" class="card">
+      <div class="muted">صباح الخير أستاذة شروق</div>
+      <h1>أول شي أنا أحبك<br>وجاي أعلمك اللكاعة</h1>
+      <p class="muted">إذا تقدرين، امسكي الزر.</p>
+      <div id="arena" class="arena">
+        <button id="runner" type="button">امسكيني</button>
+      </div>
+      <div id="tries" class="msg"></div>
+    </section>
+
+    <section id="stage2" class="card hidden">
+      <div class="muted">طيب، نجي للسؤال المهم</div>
+      <h1>تبطلين لكاعة ولا؟</h1>
+      <div class="choice">
+        <button id="yesBtn" type="button">نعم</button>
+        <button id="noBtn" type="button">لا</button>
+      </div>
+      <div id="choiceMsg" class="msg"></div>
+    </section>
+
+    <section id="stage3" class="card hidden">
+      <h1>ممتاز.</h1>
+      <p>كان ممكن نختصر كل هاللكاعة من البداية.</p>
+      <button id="againBtn" class="again" type="button">من جديد</button>
+    </section>
+  </main>
+
+<script>
+(() => {
+  const s1 = document.getElementById('stage1');
+  const s2 = document.getElementById('stage2');
+  const s3 = document.getElementById('stage3');
+  const arena = document.getElementById('arena');
+  const runner = document.getElementById('runner');
+  const tries = document.getElementById('tries');
+  const yesBtn = document.getElementById('yesBtn');
+  const noBtn = document.getElementById('noBtn');
+  const choiceMsg = document.getElementById('choiceMsg');
+  const againBtn = document.getElementById('againBtn');
+
+  let dodgeCount = 0;
+  let swapCount = 0;
+  const maxDodges = 9;
+  const maxSwaps = 3;
+
+  function show(n){
+    s1.classList.toggle('hidden', n!==1);
+    s2.classList.toggle('hidden', n!==2);
+    s3.classList.toggle('hidden', n!==3);
+  }
+
+  function moveRunner(){
+    if(dodgeCount >= maxDodges) return;
+    const ar = arena.getBoundingClientRect();
+    const br = runner.getBoundingClientRect();
+    const pad = 10;
+    const maxX = Math.max(pad, ar.width - br.width - pad);
+    const maxY = Math.max(pad, ar.height - br.height - pad);
+    const x = pad + Math.random() * Math.max(1, maxX - pad);
+    const y = pad + Math.random() * Math.max(1, maxY - pad);
+
+    runner.style.left = x + 'px';
+    runner.style.top = y + 'px';
+    runner.style.transform = 'none';
+
+    dodgeCount++;
+    if(dodgeCount < maxDodges){
+      tries.textContent = 'حاولي مرة ثانية';
+    } else {
+      tries.textContent = 'خلاص، واضح إن الموضوع شخصي.';
+      setTimeout(() => show(2), 700);
+    }
+  }
+
+  runner.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    moveRunner();
+  });
+
+  function swapButtons(){
+    if(swapCount >= maxSwaps) return;
+
+    const noOnLeft = !!noBtn.style.left || (!noBtn.style.right && getComputedStyle(noBtn).left !== 'auto');
+    if(noOnLeft){
+      noBtn.style.left = 'auto';
+      noBtn.style.right = '16%';
+      yesBtn.style.right = 'auto';
+      yesBtn.style.left = '16%';
+    } else {
+      noBtn.style.right = 'auto';
+      noBtn.style.left = '16%';
+      yesBtn.style.left = 'auto';
+      yesBtn.style.right = '16%';
+    }
+
+    swapCount++;
+
+    const messages = [
+      'مو بهذه السهولة.',
+      'مرة ثانية.',
+      'خلاص، الحين اختاري براحتك.'
+    ];
+    choiceMsg.textContent = messages[swapCount - 1];
+  }
+
+  function intercept(e){
+    if(swapCount < maxSwaps){
+      e.preventDefault();
+      swapButtons();
+      return true;
+    }
+    return false;
+  }
+
+  yesBtn.addEventListener('pointerdown', e => {
+    if(intercept(e)) return;
+    show(3);
+  });
+
+  noBtn.addEventListener('pointerdown', e => {
+    if(intercept(e)) return;
+    choiceMsg.textContent = 'يعني للحين مصرة على اللكاعة؟';
+  });
+
+  againBtn.addEventListener('click', () => {
+    dodgeCount = 0;
+    swapCount = 0;
+    tries.textContent = '';
+    choiceMsg.textContent = '';
+    runner.style.left = '50%';
+    runner.style.top = '50%';
+    runner.style.transform = 'translate(-50%,-50%)';
+    yesBtn.style.left = 'auto';
+    yesBtn.style.right = '16%';
+    noBtn.style.right = 'auto';
+    noBtn.style.left = '16%';
+    show(1);
+  });
+})();
+</script>
+</body>
+</html>
